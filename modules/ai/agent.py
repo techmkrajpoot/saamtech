@@ -1,14 +1,12 @@
 import importlib
 import json
 import re
-from groq import Groq
 from sqlalchemy import text
-from modules.common.config import GROQ_API_KEY
 from modules.common.database import sync_engine
+from modules.common.groq_client import get_groq_client
 from modules.ai.rag import search_knowledge
 from modules.ai.booking_helper import save_booking_generic
 
-client = Groq(api_key=GROQ_API_KEY)
 DEFAULT_MODEL = "llama-3.3-70b-versatile"
 _agent_cache = {}
 
@@ -92,7 +90,7 @@ class DefaultAgent:
         full_prompt = f"{system_prompt}\n\n{history}\nCustomer: {user_input}\nAssistant:"
 
         try:
-            response = client.chat.completions.create(
+            response = get_groq_client().chat.completions.create(
                 model=DEFAULT_MODEL,
                 messages=[{"role": "user", "content": full_prompt}],
                 temperature=0.7,
@@ -219,7 +217,7 @@ class SmartAgent:
         full_prompt = f"{system_prompt}\n{context}\n\n{history}\nCustomer: {user_input}\nRules say: {action_prompt}\nBot:"
 
         try:
-            response = client.chat.completions.create(
+            response = get_groq_client().chat.completions.create(
                 model=DEFAULT_MODEL,
                 messages=[{"role": "user", "content": full_prompt}],
                 temperature=0.5,

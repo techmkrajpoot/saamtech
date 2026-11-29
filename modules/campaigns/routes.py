@@ -12,14 +12,14 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, delete
-from groq import Groq
 
 from modules.common.database import get_db
 from modules.common.models import Campaign, CampaignCreative, CampaignMeta, Organization, OrganizationChannel
 from modules.auth.jwt import get_current_user
 from modules.auth.dependencies import require_permission
 from modules.common.logger import get_logger
-from modules.common.config import GROQ_API_KEY, API_BASE_URL
+from modules.common.config import API_BASE_URL
+from modules.common.groq_client import get_groq_client
 from modules.social.factory import SocialFactory
 from modules.common.models import SocialAccount, SocialAdCampaign
 
@@ -27,8 +27,6 @@ from modules.common.models import SocialAccount, SocialAdCampaign
 logger = get_logger(__name__)
 router = APIRouter(prefix="/api/campaign", tags=["Campaign"], dependencies=[Depends(require_permission("manage_campaigns"))])
 
-# ---------- Groq client ----------
-_groq_client = Groq(api_key=GROQ_API_KEY)
 DEFAULT_MODEL = "llama-3.3-70b-versatile"
 
 # ---------- Prohibited phrases ----------
@@ -106,7 +104,7 @@ Output one caption per line.
 """
     user_prompt = f"Product: {product_name}, Price: {price}, Location: {location}, Info: {description}"
     try:
-        response = _groq_client.chat.completions.create(
+        response = get_groq_client().chat.completions.create(
             model=DEFAULT_MODEL,
             messages=[
                 {"role": "system", "content": system_prompt},
@@ -164,7 +162,7 @@ Extra info: {description if description else "Not provided"}
 Generate a lead‑focused image prompt for a social media ad.
 """
     try:
-        response = _groq_client.chat.completions.create(
+        response = get_groq_client().chat.completions.create(
             model=DEFAULT_MODEL,
             messages=[
                 {"role": "system", "content": system_prompt},
@@ -216,7 +214,7 @@ Example output format:
 Do not include any extra text outside the JSON.
 """
     try:
-        response = _groq_client.chat.completions.create(
+        response = get_groq_client().chat.completions.create(
             model=DEFAULT_MODEL,
             messages=[{"role": "user", "content": prompt}],
             temperature=0.7,
@@ -503,7 +501,7 @@ async def suggest_tags(data: SuggestTagsRequest):
     Industry: {data.industry or "general"}
     Return comma-separated hashtags without numbers. Example: "#summer, #sale, #hydrabad"
     """
-    response = _groq_client.chat.completions.create(
+    response = get_groq_client().chat.completions.create(
         model=DEFAULT_MODEL,
         messages=[{"role": "user", "content": prompt}],
         temperature=0.6,
@@ -522,7 +520,7 @@ async def generate_ad_kit_endpoint(data: AdKitGenRequest):
     Description: {data.description or "N/A"}
     Return JSON only: {{"audience": "...", "budget": "...", "platforms": "..."}}
     """
-    response = _groq_client.chat.completions.create(
+    response = get_groq_client().chat.completions.create(
         model=DEFAULT_MODEL,
         messages=[{"role": "user", "content": prompt}],
         temperature=0.5,

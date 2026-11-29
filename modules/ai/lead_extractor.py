@@ -1,7 +1,8 @@
 # modules/ai/lead_extractor.py
 import json
 from typing import List, Dict, Any, Optional, Union
-from modules.ai.agent import client
+# from modules.ai.agent import client
+from modules.common.groq_client import get_groq_client
 from modules.common.logger import get_logger
 
 logger = get_logger(__name__)
@@ -101,7 +102,7 @@ async def extract_lead_from_conversation(
     )
 
     try:
-        response = client.chat.completions.create(
+        response = get_groq_client().chat.completions.create(
             model=DEFAULT_MODEL,
             messages=[
                 {"role": "system", "content": system_prompt},

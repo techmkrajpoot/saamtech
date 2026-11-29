@@ -9,7 +9,9 @@ REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
 
 #meta facebook Ads
-FACEBOOK_ACCESS_TOKEN=os.getenv("FACEBOOK_ACCESS_TOKEN")
+FACEBOOK_ACCESS_TOKEN = os.getenv("FACEBOOK_ACCESS_TOKEN")
+FACEBOOK_APP_ID = os.getenv("FACEBOOK_APP_ID")
+FACEBOOK_APP_SECRET = os.getenv("FACEBOOK_APP_SECRET")
 
 # WhatsApp
 WHATSAPP_ACCESS_TOKEN = os.getenv("WHATSAPP_ACCESS_TOKEN")
@@ -38,18 +40,22 @@ REPLICATE_API_TOKEN = os.getenv("REPLICATE_API_TOKEN")
 
 
 DATABASE_URL = os.getenv("DATABASE_URL")
-if DATABASE_URL and "?sslmode=require" in DATABASE_URL:
+if not DATABASE_URL:
+    raise RuntimeError("DATABASE_URL must be set to a PostgreSQL connection URL.")
+
+if "?sslmode=require" in DATABASE_URL:
     parsed = urlparse(DATABASE_URL)
     # Remove query string
     cleaned = parsed._replace(query="")
     DATABASE_URL_ASYNC = urlunparse(cleaned)
-elif DATABASE_URL and DATABASE_URL.startswith("postgresql://"):
+elif DATABASE_URL.startswith("postgresql://"):
     DATABASE_URL_ASYNC = DATABASE_URL.replace("postgresql://", "postgresql+asyncpg://", 1)
+elif DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL_ASYNC = DATABASE_URL.replace("postgres://", "postgresql+asyncpg://", 1)
 else:
     DATABASE_URL_ASYNC = DATABASE_URL
 
-if not DATABASE_URL_ASYNC:
-    DATABASE_URL_ASYNC = "sqlite+aiosqlite:///./local.db"
+DATABASE_URL = DATABASE_URL_ASYNC
 
 SYNC_DATABASE_URL = os.getenv("SYNC_DATABASE_URL")
 if not SYNC_DATABASE_URL:
@@ -59,10 +65,13 @@ if not SYNC_DATABASE_URL:
         SYNC_DATABASE_URL = DATABASE_URL_ASYNC.replace("sqlite+aiosqlite://", "sqlite:///", 1)
     else:
         SYNC_DATABASE_URL = DATABASE_URL_ASYNC
-print(f"Async URL: {DATABASE_URL_ASYNC}")  # for debugging (remove later)
 
 
 API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8000")
+FACEBOOK_REDIRECT_URI = os.getenv(
+    "FACEBOOK_REDIRECT_URI",
+    f"{API_BASE_URL}/api/social/facebook/callback",
+)
 
 # App
 APP_NAME = os.getenv("APP_NAME", "WAai Backend")
