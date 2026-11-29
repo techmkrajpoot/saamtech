@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from modules.queue.producer import celery_app
 from modules.common.database import sync_engine, AsyncSessionLocal
 from sqlalchemy import text, select
@@ -10,6 +10,12 @@ import json
 import uuid
 
 logger = get_logger(__name__)
+
+
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
 
 
 def _eval_condition(condition: dict, lead_row: dict) -> bool:
@@ -97,7 +103,7 @@ def process_nurturing_for_lead(lead_id: str):
 
 
 async def process_nurturing_for_lead_sync(lead_id: str):
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     async with AsyncSessionLocal() as db:
         # Fetch lead and sequence
         q = select(Lead).where(Lead.id == uuid.UUID(lead_id))
@@ -131,8 +137,7 @@ async def process_nurturing_for_lead_sync(lead_id: str):
             reference = lead.created_at or lead.updated_at or now
         else:
             reference = lead.last_nurturing_sent_at or lead.created_at or now
-        if not reference:
-            reference = now
+        reference = _as_utc(reference)
         due_time = reference + timedelta(days=step.delay_days)
         if now < due_time:
             logger.info(f'Not due yet for lead {lead_id} step {next_order} (due {due_time})')
@@ -152,7 +157,7 @@ async def process_nurturing_for_lead_sync(lead_id: str):
                 async with AsyncSessionLocal() as db2:
                     lead_obj = await db2.get(Lead, uuid.UUID(lead_id))
                     lead_obj.last_nurturing_step = next_order
-                    lead_obj.last_nurturing_sent_at = datetime.utcnow()
+                    lead_obj.last_nurturing_sent_at = datetime.now(timezone.utc)
                     db2.add(lead_obj)
                     await db2.commit()
                 return
@@ -180,7 +185,7 @@ async def process_nurturing_for_lead_sync(lead_id: str):
             lead_obj = await db2.get(Lead, uuid.UUID(lead_id))
             if status == 'sent':
                 lead_obj.last_nurturing_step = next_order
-                lead_obj.last_nurturing_sent_at = datetime.utcnow()
+                lead_obj.last_nurturing_sent_at = datetime.now(timezone.utc)
             else:
                 # leave last_nurturing_step unchanged to retry later
                 pass

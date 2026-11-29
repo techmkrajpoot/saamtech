@@ -23,9 +23,17 @@ async def sync_templates(
 ):
     org_id = UUID(current_user["org_id"])
     service = WhatsAppTemplateService(db, org_id)
-    count = await service.sync_templates_from_meta()
-    return {"synced": count}
+    try:
+        count = await service.sync_templates_from_meta()
+        return {"synced": count}
+    except ValueError as e:
+        logger.warning("WhatsApp template sync unavailable for organization %s: %s", org_id, e)
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    except Exception:
+        logger.exception("WhatsApp template sync failed for organization %s", org_id)
+        raise
 
+@router.get("")
 @router.get("/")
 async def list_templates(
     status: Optional[str] = None,
@@ -37,6 +45,7 @@ async def list_templates(
     templates = await service.list_local_templates(status)
     return templates
 
+@router.post("")
 @router.post("/")
 async def create_template(
     data: TemplateCreate,
@@ -49,6 +58,7 @@ async def create_template(
         result = await service.create_template_in_meta(data)
         return {"meta_template_id": result["id"], "status": "pending"}
     except Exception as e:
+        logger.exception("Failed to create WhatsApp template for organization %s", org_id)
         raise HTTPException(400, str(e))
 
 @router.get("/{template_id}/variables")

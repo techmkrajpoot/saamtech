@@ -30,9 +30,16 @@ from .utils import get_media_type_and_limit
 logger = get_logger(__name__)
 
 # ---------- Custom permission for pin/unpin ----------
+def has_conversation_permission(current_user: dict) -> bool:
+    return (
+        "manage_conversations" in current_user.get("permissions", [])
+        or current_user.get("role") in ("org_admin", "agent", "super_admin")
+    )
+
+
 async def require_pin_permission(current_user = Depends(get_current_user)):
     permissions = current_user.get("permissions", [])
-    if "manage_pins" in permissions or "manage_conversations" in permissions:
+    if "manage_pins" in permissions or has_conversation_permission(current_user):
         return current_user
     raise HTTPException(status_code=403, detail="Insufficient permissions to pin messages")
 
@@ -103,8 +110,7 @@ async def list_conversations(
     service: ConversationService = Depends(get_conversation_service)
 ) -> Any:
     # Check permission
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     org_id = current_user.get("org_id")
@@ -127,8 +133,7 @@ async def create_conversation(
     current_user = Depends(get_current_user),
     service: Any = Depends(get_conversation_service)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     phone_number = phone_number or phone_number_form
@@ -150,8 +155,7 @@ async def search_conversations(
     current_user = Depends(get_current_user),
     service: Any = Depends(get_conversation_service)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     org_id = current_user.get("org_id")
@@ -173,8 +177,7 @@ async def get_messages(
     current_user = Depends(get_current_user),
     service: Any = Depends(get_conversation_service)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     org_id = current_user.get("org_id")
@@ -235,8 +238,7 @@ async def get_pinned_messages(
     current_user = Depends(get_current_user),
     service: PinnedMessageService = Depends(get_pinned_message_service)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     org_id = current_user.get("org_id")
@@ -258,8 +260,7 @@ async def send_message(
     db: AsyncSession = Depends(get_db),
     service: Any = Depends(get_conversation_service)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     org_id = current_user.get("org_id")
@@ -304,8 +305,7 @@ async def upload_media(
     db: AsyncSession = Depends(get_db),
     service: ConversationService = Depends(get_conversation_service)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     if reply_to_id:
@@ -493,8 +493,7 @@ async def send_location(
     current_user = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     org_id = current_user.get("org_id")
@@ -564,8 +563,7 @@ async def fetch_message_media(
     db: Any = Depends(get_db),
     current_user = Depends(get_current_user)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     org_id = current_user.get("org_id")
@@ -637,8 +635,7 @@ async def assign_agent(
     current_user = Depends(get_current_user),
     service: ConversationService = Depends(get_conversation_service)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     org_id = current_user.get("org_id")
@@ -660,8 +657,7 @@ async def unassign_agent(
     current_user = Depends(get_current_user),
     service: ConversationService = Depends(get_conversation_service)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     org_id = current_user.get("org_id")
@@ -682,8 +678,7 @@ async def list_agents(
     db: Any = Depends(get_db),
     current_user = Depends(get_current_user)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     org_id = current_user.get("org_id")
@@ -720,8 +715,7 @@ async def toggle_mode(
     current_user = Depends(get_current_user),
     service: ConversationService = Depends(get_conversation_service)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     org_id = current_user.get("org_id")
@@ -743,8 +737,7 @@ async def get_notes(
     current_user = Depends(get_current_user),
     service: ConversationService = Depends(get_conversation_service)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     org_id = current_user.get("org_id")
@@ -765,8 +758,7 @@ async def add_note(
     current_user = Depends(get_current_user),
     service: ConversationService = Depends(get_conversation_service)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     org_id = current_user.get("org_id")
@@ -787,8 +779,7 @@ async def list_tags(
     current_user = Depends(get_current_user),
     service: ConversationService = Depends(get_conversation_service)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     org_id = current_user.get("org_id")
@@ -806,8 +797,7 @@ async def create_tag(
     current_user = Depends(get_current_user),
     service: ConversationService = Depends(get_conversation_service)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     org_id = current_user.get("org_id")
@@ -826,8 +816,7 @@ async def attach_tag(
     current_user = Depends(get_current_user),
     service: ConversationService = Depends(get_conversation_service)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     org_id = current_user.get("org_id")
@@ -849,8 +838,7 @@ async def detach_tag(
     current_user = Depends(get_current_user),
     service: ConversationService = Depends(get_conversation_service)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     org_id = current_user.get("org_id")
@@ -875,8 +863,7 @@ async def get_conversation_tags(
     current_user = Depends(get_current_user),
     service: ConversationService = Depends(get_conversation_service)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     org_id = current_user.get("org_id")
@@ -903,8 +890,7 @@ async def get_conversation_counts(
     service: ConversationService = Depends(get_conversation_service)
 ) -> Any:
     # Check permission manually
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions to view conversation counts")
     
     org_id = current_user.get("org_id")
@@ -921,8 +907,7 @@ async def mark_conversation_read(
     current_user = Depends(get_current_user),
     service: ConversationService = Depends(get_conversation_service)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     org_id = current_user.get("org_id")
@@ -937,8 +922,7 @@ async def get_assignment_history(
     current_user = Depends(get_current_user),
     service: ConversationService = Depends(get_conversation_service)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     org_id = current_user.get("org_id")
@@ -963,8 +947,7 @@ async def update_conversation_custom_fields(
     current_user = Depends(get_current_user),
     service: ConversationService = Depends(get_conversation_service)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     org_id = current_user.get("org_id")
@@ -986,8 +969,7 @@ async def update_customer_optin(
     current_user = Depends(get_current_user),
     service: ConversationService = Depends(get_conversation_service)
 ) -> Any:
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     org_id = current_user.get("org_id")
@@ -1010,8 +992,7 @@ async def set_conversation_mode(
     current_user: dict = Depends(get_current_user)
 ):
     """Change conversation reply mode: ai, human, rule, bot"""
-    permissions = current_user.get("permissions", [])
-    if "manage_conversations" not in permissions and current_user.get("role") != "super_admin":
+    if not has_conversation_permission(current_user):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     conv = await db.get(Conversation, conv_id)

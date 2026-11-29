@@ -1,12 +1,20 @@
 # modules/leads/nurturing_engine.py
 import logging
-from datetime import datetime, timedelta
+import uuid
+from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 from modules.common.database import AsyncSessionLocal  # ✅ ADD THIS IMPORT
 from modules.common.models import Lead, LeadNurturingStep, LeadNurturingLog
 from modules.message.sender import send_whatsapp_text
 
 logger = logging.getLogger(__name__)
+
+
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
 
 async def run_due_nurturing_steps():
     """
@@ -38,12 +46,13 @@ async def run_due_nurturing_steps():
             next_step = steps[current_index]
 
             # Calculate the due time based on delay_days from last sent time
+            now = datetime.now(timezone.utc)
             if lead.last_nurturing_sent_at is None:
-                due_time = datetime.utcnow()  # first step: send immediately
+                due_time = now  # first step: send immediately
             else:
-                due_time = lead.last_nurturing_sent_at + timedelta(days=next_step.delay_days)
+                due_time = _as_utc(lead.last_nurturing_sent_at) + timedelta(days=next_step.delay_days)
 
-            if due_time <= datetime.utcnow():
+            if due_time <= now:
                 # Send the message
                 message = next_step.custom_message
                 if not message and next_step.template_id:
@@ -61,13 +70,13 @@ async def run_due_nurturing_steps():
                 if success:
                     # Update lead progress
                     lead.last_nurturing_step = next_step.step_order
-                    lead.last_nurturing_sent_at = datetime.utcnow()
+                    sent_at = datetime.now(timezone.utc)
+                    lead.last_nurturing_sent_at = sent_at
                     # Log the sent step
                     log = LeadNurturingLog(
                         lead_id=lead.id,
-                        sequence_id=lead.active_nurturing_sequence_id,
-                        step_order=next_step.step_order,
-                        sent_at=datetime.utcnow(),
+                        step_id=next_step.id,
+                        sent_at=sent_at,
                         status="sent"
                     )
                     db.add(log)
@@ -82,7 +91,7 @@ async def process_nurturing_for_lead_sync(lead_id: str):
     Immediately trigger the next nurturing step for a specific lead (manual trigger).
     """
     async with AsyncSessionLocal() as db:
-        result = await db.execute(select(Lead).where(Lead.id == lead_id))
+        result = await db.execute(select(Lead).where(Lead.id == uuid.UUID(str(lead_id))))
         lead = result.scalar_one_or_none()
         if not lead or not lead.active_nurturing_sequence_id:
             logger.warning(f"Lead {lead_id} has no active nurturing sequence")
@@ -116,13 +125,13 @@ async def process_nurturing_for_lead_sync(lead_id: str):
         )
 
         if success:
+            sent_at = datetime.now(timezone.utc)
             lead.last_nurturing_step = next_step.step_order
-            lead.last_nurturing_sent_at = datetime.utcnow()
+            lead.last_nurturing_sent_at = sent_at
             log = LeadNurturingLog(
                 lead_id=lead.id,
-                sequence_id=lead.active_nurturing_sequence_id,
-                step_order=next_step.step_order,
-                sent_at=datetime.utcnow(),
+                step_id=next_step.id,
+                sent_at=sent_at,
                 status="sent"
             )
             db.add(log)

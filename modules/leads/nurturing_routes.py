@@ -166,5 +166,5 @@ async def trigger_next_step_for_lead(lead_id: UUID, db: AsyncSession = Depends(g
         await process_nurturing_for_lead_sync(str(lead.id))
         return {"status": "triggered"}
     except Exception as e:
-        logger.exception("Manual trigger failed")
+        logger.exception("Manual trigger failed for lead %s", lead_id)
         raise HTTPException(status_code=500, detail=str(e))

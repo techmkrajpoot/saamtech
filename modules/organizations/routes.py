@@ -80,7 +80,7 @@ async def get_org_channels(
     )
     return result.scalars().all()
 
-@router.get("/{org_id}")
+@router.get("/{org_id:uuid}")
 async def get_organization(
     org_id: UUID,
     current_user = Depends(get_current_user),

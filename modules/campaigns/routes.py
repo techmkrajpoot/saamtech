@@ -27,7 +27,7 @@ from modules.common.models import SocialAccount, SocialAdCampaign
 logger = get_logger(__name__)
 router = APIRouter(prefix="/api/campaign", tags=["Campaign"], dependencies=[Depends(require_permission("manage_campaigns"))])
 
-DEFAULT_MODEL = "llama-3.3-70b-versatile"
+DEFAULT_MODEL = "openai/gpt-oss-20b"
 
 # ---------- Prohibited phrases ----------
 PROHIBITED_PHRASES = [

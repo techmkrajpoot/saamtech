@@ -1,10 +1,12 @@
-from fastapi import APIRouter, Request, HTTPException, Depends, BackgroundTasks
+from fastapi import APIRouter, Request, HTTPException, Depends, BackgroundTasks, Query
+from fastapi.responses import PlainTextResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update
 from datetime import datetime, timezone
 from uuid import UUID
 
 from modules.common.database import get_db
+from modules.common.config import VERIFY_TOKEN
 from modules.common.models import Organization, Conversation
 from modules.message.handlers import process_status_updates, parse_incoming_message, save_incoming_message, handle_rule_mode, handle_bot_mode, handle_ai_mode
 from modules.message.utils import download_media_background, get_or_create_lead
@@ -22,9 +24,13 @@ logger = get_logger(__name__)
 router = APIRouter(prefix="/webhook", tags=["WhatsApp"])
 
 @router.get("")
-async def verify_webhook(hub_mode: str = None, hub_verify_token: str = None, hub_challenge: int = None):
-    if hub_mode == "subscribe" and hub_verify_token == os.getenv("VERIFY_TOKEN"):
-        return hub_challenge
+async def verify_webhook(
+    hub_mode: str = Query(default="", alias="hub.mode"),
+    hub_verify_token: str = Query(default="", alias="hub.verify_token"),
+    hub_challenge: str = Query(default="", alias="hub.challenge"),
+):
+    if hub_mode == "subscribe" and hub_verify_token == VERIFY_TOKEN:
+        return PlainTextResponse(content=hub_challenge)
     raise HTTPException(status_code=403, detail="Verification failed")
 
 @router.post("")

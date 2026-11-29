@@ -33,7 +33,7 @@ class CustomerUpdate(BaseModel):
 # ---------- Custom permission ----------
 async def require_customer_permission(current_user = Depends(get_current_user)):
     permissions = current_user.get("permissions", [])
-    if "manage_customers" in permissions or current_user.get("role") == "super_admin":
+    if "manage_customers" in permissions or current_user.get("role") in ("org_admin", "super_admin"):
         return current_user
     raise HTTPException(status_code=403, detail="Insufficient permissions for customer operations")
 
@@ -105,18 +105,29 @@ async def create_customer(
     current_user = Depends(require_customer_permission)
 ):
     if current_user.get("role") != "org_admin" and current_user.get("role") != "super_admin":
-        raise HTTPException(403, "Only organization admin can delete customers")
-        
+        raise HTTPException(403, "Only organization admins can create customers")
+
+    org_id = current_user["org_id"]
+    user_id = current_user.get("user_id")
+    logger.info("Creating customer for organization %s by user %s", org_id, user_id)
+
     new_cust = Customer(
-        organization_id=current_user["org_id"],
+        organization_id=org_id,
         phone_number=cust.phone_number,
         name=cust.name,
         email=cust.email,
         notes=cust.notes
     )
     db.add(new_cust)
-    await db.commit()
+    try:
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        logger.exception("Failed to create customer for organization %s", org_id)
+        raise
+
     await db.refresh(new_cust)
+    logger.info("Created customer %s for organization %s", new_cust.id, org_id)
     return new_cust
 
 # ---------- Update Customer ----------
