@@ -87,6 +87,8 @@ app.add_middleware(
         "http://localhost:8000",
         "https://wabot-backend-geky.onrender.com",
         "https://wabot-dashboard-one.vercel.app",
+        "http://16.4.33.98:5173",
+        "http://3.109.56.183:8000",
     ],
     allow_credentials=True,
     allow_methods=["*"],
