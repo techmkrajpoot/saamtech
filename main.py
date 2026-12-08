@@ -32,6 +32,7 @@ from modules.customers.routes import router as customers_router
 from modules.knowledge.routes import router as knowledge_router
 from modules.analytics.routes import router as analytics_router
 from modules.chat.routes import router as chat_router
+from modules.chat.test_routes import router as admin_ai_test_router
 from modules.bookings.routes import router as bookings_router
 from modules.admin.prompts import router as admin_prompts_router
 # from modules.chat.test_routes import router as admin_ai_test_router  # commented out
@@ -111,9 +112,9 @@ app.include_router(customers_router)
 app.include_router(knowledge_router)
 app.include_router(analytics_router)          # from modules/analytics/routes.py
 app.include_router(chat_router)
+app.include_router(admin_ai_test_router)
 app.include_router(bookings_router)
 app.include_router(admin_prompts_router)
-# app.include_router(admin_ai_test_router)    # commented out
 app.include_router(blog_router)
 app.include_router(messages_router)
 app.include_router(webhooks_router)
