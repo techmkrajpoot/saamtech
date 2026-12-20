@@ -31,6 +31,7 @@ from modules.conversations.quick_reply_routes import router as quick_reply_route
 from modules.customers.routes import router as customers_router
 from modules.knowledge.routes import router as knowledge_router
 from modules.analytics.routes import router as analytics_router
+from modules.analytics.global_routes import router as global_analytics_router
 from modules.chat.routes import router as chat_router
 from modules.chat.test_routes import router as admin_ai_test_router
 from modules.bookings.routes import router as bookings_router
@@ -110,7 +111,8 @@ app.include_router(conv_router)
 app.include_router(quick_reply_router)
 app.include_router(customers_router)
 app.include_router(knowledge_router)
-app.include_router(analytics_router)          # from modules/analytics/routes.py
+app.include_router(analytics_router)
+app.include_router(global_analytics_router)          # from modules/analytics/routes.py
 app.include_router(chat_router)
 app.include_router(admin_ai_test_router)
 app.include_router(bookings_router)

@@ -7,7 +7,7 @@ from modules.common.groq_client import get_groq_client
 from modules.ai.rag import search_knowledge
 from modules.ai.booking_helper import save_booking_generic
 
-DEFAULT_MODEL = "llama-3.3-70b-versatile"
+DEFAULT_MODEL = "openai/gpt-oss-20b"
 _agent_cache = {}
 
 # ---------- Prompt helpers (sync DB access) ----------

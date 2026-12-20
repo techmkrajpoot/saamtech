@@ -164,33 +164,214 @@ async def toggle_customer_status(
     await db.commit()
     return {"status": "updated"}
 
-# ---------- Upload CSV ----------
+# ---------- Customer Excel Template ----------
+@router.get("/template")
+async def download_customer_template(
+    current_user = Depends(require_customer_permission)
+):
+    from io import BytesIO
+    from fastapi.responses import StreamingResponse
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Customers"
+
+    headers = ["PHONE", "NAME", "EMAIL", "PROFESSION"]
+    ws.append(headers)
+
+    for cell in ws[1]:
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor="2563EB")
+
+    ws.freeze_panes = "A2"
+    ws.auto_filter.ref = "A1:D1"
+
+    for col, width in {"A": 18, "B": 25, "C": 32, "D": 25}.items():
+        ws.column_dimensions[col].width = width
+
+    instructions = wb.create_sheet("Instructions")
+    instructions.append(["Field", "Requirement"])
+    instructions.append(["PHONE", "Mandatory; unique phone number"])
+    instructions.append(["NAME", "Mandatory"])
+    instructions.append(["EMAIL", "Optional; must be valid if supplied"])
+    instructions.append(["PROFESSION", "Optional"])
+    instructions.append(["Duplicates", "Existing or repeated phone numbers are skipped"])
+    instructions.append(["Format", "Upload .xlsx or .csv files"])
+
+    output = BytesIO()
+    wb.save(output)
+    output.seek(0)
+
+    return StreamingResponse(
+        output,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=customer_upload_template.xlsx"}
+    )
+
+
+# ---------- Upload Customers ----------
 @router.post("/upload")
 async def upload_customers(
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
     current_user = Depends(require_customer_permission)
 ):
-    df = pd.read_csv(file.file) if file.filename.endswith(".csv") else pd.read_excel(file.file)
+    import re
+    from io import BytesIO
 
+    filename = (file.filename or "").lower()
+
+    try:
+        content = await file.read()
+
+        if filename.endswith(".csv"):
+            from io import StringIO
+            df = pd.read_csv(StringIO(content.decode("utf-8-sig")), dtype=str)
+        elif filename.endswith(".xlsx"):
+            df = pd.read_excel(BytesIO(content), dtype=str)
+        else:
+            raise HTTPException(status_code=400, detail="Only .xlsx and .csv files are supported")
+
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Customer import file could not be read")
+        raise HTTPException(status_code=400, detail="Unable to read file. Please check the file format.")
+
+    if df.empty:
+        raise HTTPException(status_code=400, detail="The uploaded file contains no records")
+
+    # Normalize column names and support common phone header variations.
+    aliases = {
+        "phone": "phone",
+        "phone_number": "phone",
+        "mobile": "phone",
+        "mobile_number": "phone",
+        "name": "name",
+        "email": "email",
+        "profession": "profession",
+    }
+
+    normalized_columns = {}
+    for column in df.columns:
+        key = str(column).strip().lower().replace(" ", "_")
+        if key in aliases:
+            normalized_columns[column] = aliases[key]
+
+    df = df.rename(columns=normalized_columns)
+
+    if "phone" not in df.columns or "name" not in df.columns:
+        raise HTTPException(
+            status_code=400,
+            detail="Required columns missing. Please include PHONE and NAME."
+        )
+
+    org_id = current_user["org_id"]
+
+    # Check all records, including soft-deleted rows, due to the unique index.
+    existing_result = await db.execute(
+        select(Customer.phone_number).where(Customer.organization_id == org_id)
+    )
+
+    def clean_phone(value):
+        value = str(value).strip()
+        if value.endswith(".0"):
+            value = value[:-2]
+        return re.sub(r"[^0-9]", "", value)
+
+    def phone_key(value):
+        digits = clean_phone(value)
+        return digits[2:] if len(digits) == 12 and digits.startswith("91") else digits
+
+    existing_phones = {
+        phone_key(value) for value in existing_result.scalars().all()
+    }
+
+    seen_phones = set()
     customers = []
+    duplicates = []
+    invalid = []
 
-    for _, row in df.iterrows():
+    for index, row in df.iterrows():
+        row_number = index + 2
+
+        phone_value = row.get("phone")
+        name_value = row.get("name")
+
+        phone = "" if pd.isna(phone_value) else clean_phone(phone_value)
+        name = "" if pd.isna(name_value) else str(name_value).strip()
+
+        if not phone or not name:
+            invalid.append({
+                "row": row_number,
+                "reason": "PHONE and NAME are mandatory"
+            })
+            continue
+
+        country_code = "+91"
+        if len(phone) == 12 and phone.startswith("91"):
+            phone = phone[2:]
+
+        key = phone_key(phone)
+
+        if key in existing_phones or key in seen_phones:
+            duplicates.append({
+                "row": row_number,
+                "phone": phone,
+                "reason": "Duplicate phone number"
+            })
+            continue
+
+        email_value = row.get("email")
+        email = "" if email_value is None or pd.isna(email_value) else str(email_value).strip()
+
+        if email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            invalid.append({
+                "row": row_number,
+                "reason": "Invalid email address"
+            })
+            continue
+
+        profession_value = row.get("profession")
+        profession = (
+            None if profession_value is None or pd.isna(profession_value)
+            else str(profession_value).strip() or None
+        )
+
         customers.append(Customer(
-            organization_id=current_user["org_id"],
-            phone_number=str(row.get("phone")),
-            name=row.get("name"),
-            email=row.get("email"),
-            country_code=row.get("country_code", "+91"),
-            address=row.get("address"),
-            pincode=row.get("pincode"),
-            profession=row.get("profession"),
+            organization_id=org_id,
+            phone_number=phone,
+            name=name,
+            email=email or None,
+            profession=profession,
+            country_code=country_code,
         ))
 
-    db.add_all(customers)
-    await db.commit()
+        seen_phones.add(key)
 
-    return {"message": f"{len(customers)} customers uploaded"}
+    try:
+        if customers:
+            db.add_all(customers)
+            await db.commit()
+    except Exception:
+        await db.rollback()
+        logger.exception("Customer import database operation failed")
+        raise HTTPException(
+            status_code=409,
+            detail="Import could not be completed because of a database conflict. Please retry."
+        )
+
+    return {
+        "message": "Customer import completed",
+        "imported": len(customers),
+        "duplicates": len(duplicates),
+        "invalid": len(invalid),
+        "duplicate_rows": duplicates,
+        "invalid_rows": invalid,
+    }
+
 
 # ---------- Dependency for CustomerService ----------
 def get_customer_service() -> CustomerService:

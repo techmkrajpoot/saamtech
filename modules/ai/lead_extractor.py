@@ -6,7 +6,7 @@ from modules.common.groq_client import get_groq_client
 from modules.common.logger import get_logger
 
 logger = get_logger(__name__)
-DEFAULT_MODEL = "llama-3.3-70b-versatile"
+DEFAULT_MODEL = "openai/gpt-oss-20b"
 
 
 def _normalize_schema_fields(schema_fields: Union[List[Dict], List[str]]) -> List[Dict]:
